@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ATAK 4.x plugin API: a lifecycle and a toolbar tool. -->
+<plugin>
+    <extension
+        type="transapps.maps.plugin.lifecycle.Lifecycle"
+        impl="me.radiomesh.rfdl.atak.plugin.RfDatalinkLifecycle"
+        singleton="true" />
+    <extension
+        type="transapps.maps.plugin.tool.ToolDescriptor"
+        impl="me.radiomesh.rfdl.atak.plugin.RfDatalinkTool"
+        singleton="true" />
+</plugin>

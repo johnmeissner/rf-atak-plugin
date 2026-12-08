@@ -74,6 +74,8 @@ def coreDir = getProp('rfdl.core', "${rootDir}/../core-java/src/main/java")
 def nativeDir = getProp('rfdl.native', "${rootDir}/../native/android")
 def codec2Root = getProp('codec2.android', "${rootDir}/../build/codec2-android")
 def ndkDir = getProp('rfdl.ndkPath', System.getenv('ANDROID_NDK_LATEST_HOME') ?: System.getenv('ANDROID_NDK_HOME'))
+// The plugin entry point: 'iplugin' (ATAK 5.x, gov.tak.api.plugin.IPlugin) or 'legacy' (ATAK 4.x Lifecycle and Tool).
+def pluginApi = getProp('rfdl.pluginApi', 'iplugin')
 def buildNumber = Integer.parseInt(getProp('rfdl.build', '1').toString())
 
 def supportedFlavors = [
@@ -171,7 +173,8 @@ android {
 
     sourceSets {
         main {
-            java.srcDirs += [coreDir]
+            java.srcDirs += [coreDir, "src/${pluginApi}/java"]
+            assets.srcDirs += ["src/${pluginApi}/assets"]
             setProperty("archivesBaseName", "ATAK-Plugin-RFDatalink-" + PLUGIN_VERSION + "-" + ATAK_VERSION)
         }
         debug.setRoot('build-types/debug')

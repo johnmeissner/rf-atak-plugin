@@ -36,6 +36,9 @@ done
 for s in $(grep -rhoE 'R\.array\.\w+' "$root/atak/app/src/main/java" | sort -u | sed 's/R.array.//'); do
   grep -q "name=\"$s\"" "$root/atak/app/src/main/res/values/arrays.xml" || { echo "missing array $s"; exit 1; }
 done
-javac -source 17 -target 17 -nowarn -d "$work/classes" -cp "$aj:$work/stubs" \
-  $(find "$root/atak/app/src/main/java" "$root/core-java/src/main/java" -name '*.java') "$work/gen/me/radiomesh/rfdl/atak/R.java"
-echo "ATAK plugin Java compiles against $(basename "$(dirname "$aj")") and the stand-ins"
+for api in iplugin legacy; do   # both plugin entry points (ATAK 5.x and 4.x)
+  javac -source 17 -target 17 -nowarn -d "$work/classes-$api" -cp "$aj:$work/stubs" \
+    $(find "$root/atak/app/src/main/java" "$root/atak/app/src/$api/java" "$root/core-java/src/main/java" -name '*.java') \
+    "$work/gen/me/radiomesh/rfdl/atak/R.java"
+  echo "ATAK plugin Java ($api entry point) compiles against $(basename "$(dirname "$aj")") and the stand-ins"
+done

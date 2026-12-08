@@ -92,6 +92,7 @@ jobs:
     outputs:
       built: ${{ steps.build.outputs.built }}
       signed: ${{ steps.build.outputs.signed }}
+      atak_version: ${{ steps.build.outputs.atak_version }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
       ATAK_VERSION: ${{ vars.ATAK_VERSION || '5.6.0' }}
@@ -148,6 +149,12 @@ jobs:
             proj="$sdk/plugins/rfdatalink"
             mkdir -p "$proj" && cp -r atak/. "$proj/"
             props+=(-Ptakdev.plugin="$takdev")
+            # Build for the ATAK this SDK is (its examples name it), with the entry point its main.jar has.
+            sdkver=$(grep -rhoE 'ATAK_VERSION *= *"[0-9.]+"' "$sdk/plugin-examples" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
+            if [ -n "$sdkver" ]; then ATAK_VERSION="$sdkver"; echo "ATAK_VERSION=$sdkver" >> "$GITHUB_ENV"; fi
+            if unzip -l "$sdk/main.jar" | grep -q 'gov/tak/api/plugin/IPlugin.class'; then api=iplugin; else api=legacy; fi
+            props+=(-Patak.version="$ATAK_VERSION" -Prfdl.pluginApi="$api")
+            echo "Building for ATAK $ATAK_VERSION, $api plugin entry point" | tee -a "$GITHUB_STEP_SUMMARY"
             echo "ATAK SDK: $(cat "$sdk/VERSION.txt" 2>/dev/null || basename "$sdk")" | tee -a "$GITHUB_STEP_SUMMARY"
             ls -la "$sdk"; unzip -p "$sdk/main.jar" META-INF/MANIFEST.MF 2>/dev/null | head -20 || true
             find "$sdk" -maxdepth 2 \( -iname '*mapping*' -o -iname '*.aar' -o -iname 'VERSION*' \) | head -20
@@ -164,6 +171,7 @@ jobs:
           mkdir -p out
           cp "$apk" "out/RFDatalink-ATAK-$VERSION-civ-$ATAK_VERSION.apk"
           echo "built=true" >> "$GITHUB_OUTPUT"; echo "signed=$signed" >> "$GITHUB_OUTPUT"
+          echo "atak_version=$ATAK_VERSION" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: steps.build.outputs.built == 'true'
         with:
@@ -315,7 +323,7 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           FW_COMMIT: ${{ needs.firmware.outputs.commit }}
-          ATAK_VERSION: ${{ vars.ATAK_VERSION || '5.6.0' }}
+          ATAK_VERSION: ${{ needs.atak.outputs.atak_version || vars.ATAK_VERSION || '5.6.0' }}
         run: |
           git fetch --tags --force
           prev=$(git tag --list 'v*' --sort=-v:refname | head -1)
@@ -338,6 +346,9 @@ jobs:
                 RadioFoundry-DM32UV-*) echo "| \`$b\` | RadioFoundry image for the DM-32UV (PPP and the IP gateway on), from johnmeissner/RadioFoundry \`${FW_COMMIT:0:7}\` |" ;;
               esac
             done
+            echo
+            echo "The APK is built against the ATAK-CIV $ATAK_VERSION SDK. ATAK from the Play Store loads only TAK.gov-signed"
+            echo "plugins: use the SDK's developer ATAK of the same version, or have the plugin signed through TAK.gov."
             echo
             echo "The radio needs RadioFoundry firmware with a DMR ID set; connect its programming cable (USB OTG on Android)."
             echo "Setup and the over-the-air format: [README](https://github.com/${GITHUB_REPOSITORY}/blob/main/README.md),"
