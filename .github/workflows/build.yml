@@ -148,7 +148,9 @@ jobs:
             proj="$sdk/plugins/rfdatalink"
             mkdir -p "$proj" && cp -r atak/. "$proj/"
             props+=(-Ptakdev.plugin="$takdev")
-            echo "ATAK SDK: $(cat "$sdk/VERSION.txt" 2>/dev/null || basename "$sdk")"
+            echo "ATAK SDK: $(cat "$sdk/VERSION.txt" 2>/dev/null || basename "$sdk")" | tee -a "$GITHUB_STEP_SUMMARY"
+            ls -la "$sdk"; unzip -p "$sdk/main.jar" META-INF/MANIFEST.MF 2>/dev/null | head -20 || true
+            find "$sdk" -maxdepth 2 \( -iname '*mapping*' -o -iname '*.aar' -o -iname 'VERSION*' \) | head -20
           fi
           ./gradlew --console=plain -p "$proj" "${props[@]}" assembleCivRelease
           rm -f "$RUNNER_TEMP/release.keystore"

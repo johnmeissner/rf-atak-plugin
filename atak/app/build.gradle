@@ -85,6 +85,15 @@ android {
     namespace 'me.radiomesh.rfdl.atak'
     if (ndkDir) {
         ndkPath ndkDir
+        // AGP insists ndkVersion matches the NDK at ndkPath: take it from the NDK.
+        def sp = file("${ndkDir}/source.properties")
+        if (sp.isFile()) {
+            def p = new Properties()
+            sp.withReader { p.load(it) }
+            if (p.getProperty('Pkg.Revision')) {
+                ndkVersion p.getProperty('Pkg.Revision').trim()
+            }
+        }
     }
 
     buildFeatures {
