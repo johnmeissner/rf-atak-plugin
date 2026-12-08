@@ -289,7 +289,7 @@ jobs:
   release:
     needs: [version, atak, wintak, firmware]
     if: >-
-      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' &&
       needs.atak.result == 'success' && needs.wintak.result == 'success' &&
       (needs.atak.outputs.signed == 'true' || needs.wintak.outputs.built == 'true')
     runs-on: ubuntu-latest
