@@ -233,9 +233,7 @@ jobs:
           # Build for the ATAK this SDK is: its version from the SDK, the plugin entry point its main.jar has.
           atakver=$(grep -rhoE "ATAK_VERSION *= *['\"][0-9.]+['\"]" "$SDK/plugin-examples" "$SDK/plugins" 2>/dev/null \
             | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
-          [ -n "$atakver" ] || atakver=$(grep -rhoE "ATAK_VERSION[^0-9]{0,12}[0-9]+\.[0-9]+\.[0-9]+" --include='*.gradle' --include='*.properties' "$SDK" 2>/dev/null \
-            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
-          # Otherwise the SDK's own name: ATAK-CIV-5.5.1.8-SDK is ATAK 5.5.1.
+          # Otherwise the SDK's own name: ATAK-CIV-5.5.1.8-SDK is ATAK 5.5.1. (Its samples can name a newer ATAK.)
           [ -n "$atakver" ] || atakver=$(basename "$SDK" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
           [ -n "$atakver" ] || atakver=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' "$SDK/VERSION.txt" 2>/dev/null | head -1 || true)
           ls "$SDK"

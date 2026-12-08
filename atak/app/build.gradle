@@ -70,6 +70,14 @@ plugins {
 }
 apply plugin: 'atak-takdev-plugin'
 
+// takdev adds a repository of its own to the project (.takdev/aars), which makes Gradle ignore the ones in
+// settings.gradle; so the plugin's own dependencies' repositories go here too.
+repositories {
+    google()
+    mavenCentral()
+    maven { url = 'https://jitpack.io' }
+}
+
 def coreDir = getProp('rfdl.core', "${rootDir}/../core-java/src/main/java")
 def nativeDir = getProp('rfdl.native', "${rootDir}/../native/android")
 def codec2Root = getProp('codec2.android', "${rootDir}/../build/codec2-android")
