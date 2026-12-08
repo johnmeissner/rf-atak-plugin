@@ -4,6 +4,7 @@ Each GitHub release lists the commits it contains. This file summarises notable 
 
 ## 1.0
 
+- An APK for ATAK-CIV 5.9 alongside the 5.5.1 one (variable `ATAK_TARGETS` adds other versions).
 - The Windows plugin is now for **TAKX** (Windows and Linux) instead of WinTAK. It shares the ATAK plugin's Java core.
 - The ATAK plugin builds against the public ATAK-CIV SDK from the TAK Product Center's GitHub releases (5.5 at the
   moment), with no TAK.gov login.

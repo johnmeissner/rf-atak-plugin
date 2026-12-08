@@ -39,8 +39,8 @@ other users get the channel too. The format is in [PROTOCOL.md](PROTOCOL.md).
   [johnmeissner/RadioFoundry](https://github.com/johnmeissner/RadioFoundry); flash it like any RadioFoundry image.
   The stock RadioFoundry DM-32UV image already has PPP and the IP gateway on: nothing else to change on the radio.
 - The radio's **programming cable** (USB-serial on the K1 jack: CH340, CP210x, FTDI, PL2303 all work).
-- **Android**: a USB OTG adapter and ATAK-CIV of the version the release names (5.5 at the moment: the newest
-  public SDK).
+- **Android**: a USB OTG adapter and ATAK-CIV 5.5.1 or 5.9 (each release has an APK for each; install the one
+  matching your ATAK, which loads only plugins declared for its own version).
 - **Windows or Linux**: TAKX-CIV 5.7 or newer; the cable shows up as a COM port (Windows) or `/dev/ttyUSB0` (Linux).
 
 The radio transmits whatever the plugins hand it: keep an antenna on it and use a channel you may transmit on.
@@ -103,7 +103,9 @@ No TAK.gov account is needed:
 
 - **ATAK**: the build downloads the ATAK-CIV SDK from the TAK Product Center's public GitHub releases
   ([TAK-Product-Center/atak-civ](https://github.com/TAK-Product-Center/atak-civ/releases)), the newest by default,
-  and builds for the ATAK version that SDK is. Repository variable `ATAK_CIV_RELEASE` picks another release tag;
+  and builds for the ATAK version that SDK is. It also builds an APK for each ATAK version in the variable
+  `ATAK_TARGETS` (default `5.9.0`) from the same SDK, since the public SDK lags ATAK's releases.
+  Repository variable `ATAK_CIV_RELEASE` picks another release tag;
   set it to `url` to use an SDK zip of your own from the `ATAK_SDK_URL` secret instead.
 - **TAKX**: TAKX is open source ([TAK-Product-Center/TAKX](https://github.com/TAK-Product-Center/TAKX)), but its
   build needs TAK.gov's Artifactory. The plugin compiles against stand-ins for the API types it uses
