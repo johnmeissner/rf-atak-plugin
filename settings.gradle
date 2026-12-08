@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: MIT
+// The plain-Java core and its tests. The ATAK plugin (atak/) is its own build: it needs the ATAK SDK.
+rootProject.name = 'rf-atak-plugin'
+include ':core-java'

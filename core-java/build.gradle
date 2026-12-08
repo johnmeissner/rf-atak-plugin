@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: MIT
+// The RF Datalink core: PPP, IPv4/UDP, the protocol. Plain Java 8, no dependencies, shared by the ATAK plugin.
+plugins {
+    id 'java-library'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.encoding = 'UTF-8'
+    options.compilerArgs += ['-Xlint:all,-options']
+}
+
+// The tests use no framework (they also run with plain javac/java); they write the cross-language vectors.
+def vectorsOut = layout.buildDirectory.file('vectors.txt')
+
+tasks.register('coreTests', JavaExec) {
+    group = 'verification'
+    description = 'Runs the core tests and writes the test vectors.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'me.radiomesh.rfdl.CoreTests'
+    args vectorsOut.get().asFile.absolutePath
+    outputs.file vectorsOut
+}
+
+tasks.register('checkVectors') {
+    group = 'verification'
+    description = 'Fails when the protocol bytes changed: testvectors/vectors.txt must match what the core writes.'
+    dependsOn 'coreTests'
+    doLast {
+        def made = vectorsOut.get().asFile.text
+        def kept = rootProject.file('testvectors/vectors.txt').text
+        if (made != kept) {
+            throw new GradleException('testvectors/vectors.txt differs from what the core writes now. If the change ' +
+                    'is meant, copy core-java/build/vectors.txt over it (and change the C# port to match).')
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'checkVectors'
+}
