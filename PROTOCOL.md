@@ -1,7 +1,6 @@
 # RF Datalink protocol, version 1
 
-How the plugins talk to the radio and to each other. Both implementations (`core-java/`, `wintak/RfDatalink.Core/`)
-follow this and are checked against the same bytes (`testvectors/vectors.txt`).
+How the plugins talk to the radio and to each other. Both plugins use the one implementation in `core-java/`.
 
 ## 1. To the radio: PPP on the programming cable
 
@@ -62,11 +61,11 @@ message and at most 3 times per message. A receiver asks at most twice and forge
 | 1 | … | the event |
 
 The dictionary is `CotCodec.DICTIONARY_V1` (`core-java/.../CotCodec.java`), 1,229 ASCII bytes of strings ATAK and
-WinTAK put in most events; its Adler-32 is **1914340622** (`dict_adler32` in the vectors). It never changes: a new
+WinTAK put in most events; its Adler-32 is **1914340622** (checked by the core's tests). It never changes: a new
 dictionary would be a new format number.
 
 Senders drop the XML declaration and the `takv`, `precisionlocation` and `__serverdestination` details first.
-Receivers add `<__rfdl id="<sender ID>"/>` to the event's detail before handing it to ATAK / WinTAK, and never send
+Receivers add `<__rfdl id="<sender ID>"/>` to the event's detail before handing it to ATAK / TAKX, and never send
 an event carrying it over the radio again.
 
 ### Type 2: voice message

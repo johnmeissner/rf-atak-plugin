@@ -1,24 +1,24 @@
-# RF Datalink: ATAK and WinTAK over a DMR radio
+# RF Datalink: ATAK and TAKX over a DMR radio
 
-Plugins for **ATAK** (Android) and **WinTAK** (Windows) that carry TAK traffic over a DMR radio running
+Plugins for **ATAK** (Android) and **TAKX** (Windows and Linux) that carry TAK traffic over a DMR radio running
 [RadioFoundry](https://github.com/johnmeissner/RadioFoundry) firmware, connected by its USB programming cable.
 Built for the **Baofeng DM-32UV**.
 
 | What | How it goes over the air |
 |---|---|
 | Your position (PLI) | CoT, compressed (about 140 bytes, 2 s on air), at most every 2 minutes or after a 100 m move |
-| Chat (GeoChat) | CoT, compressed (about 230 bytes), as you send it from ATAK's or WinTAK's chat |
+| Chat (GeoChat) | CoT, compressed (about 230 bytes), as you send it from ATAK's or TAKX's chat |
 | Markers, shapes, routes and other CoT you share | CoT, compressed |
 | Voice messages | Hold to record, release to send: Codec2 1200 bps (about 1.2 s of air per second of speech) |
 | DMR text messages | ETSI IP text or Motorola TMS, to any DMR radio's ID or a talkgroup; texts from radios show up in TAK chat |
 
-What arrives from the radio goes into ATAK / WinTAK as if it came from the network: other users show up on the map,
+What arrives from the radio goes into ATAK / TAKX as if it came from the network: other users show up on the map,
 chat appears in *All Chat Rooms*, voice messages play (and appear in the plugin's list and as a chat line).
 
 ## How it works
 
 ```
-ATAK / WinTAK ──CoT──▶ plugin ──PPP over USB serial (115200)──▶ DM-32UV (RadioFoundry) ──DMR packet data──▶ other radios
+ATAK / TAKX ──CoT──▶ plugin ──PPP over USB serial (115200)──▶ DM-32UV (RadioFoundry) ──DMR packet data──▶ other radios
 ```
 
 The DM-32UV has no USB data port: its programming cable is a USB-serial adapter on the radio's UART. RadioFoundry
@@ -39,8 +39,9 @@ other users get the channel too. The format is in [PROTOCOL.md](PROTOCOL.md).
   [johnmeissner/RadioFoundry](https://github.com/johnmeissner/RadioFoundry); flash it like any RadioFoundry image.
   The stock RadioFoundry DM-32UV image already has PPP and the IP gateway on: nothing else to change on the radio.
 - The radio's **programming cable** (USB-serial on the K1 jack: CH340, CP210x, FTDI, PL2303 all work).
-- **Android**: a USB OTG adapter, ATAK-CIV 5.6 (or the version the release names).
-- **Windows**: WinTAK-CIV; the cable shows up as a COM port.
+- **Android**: a USB OTG adapter and ATAK-CIV of the version the release names (5.5 at the moment: the newest
+  public SDK).
+- **Windows or Linux**: TAKX-CIV 5.7 or newer; the cable shows up as a COM port (Windows) or `/dev/ttyUSB0` (Linux).
 
 The radio transmits whatever the plugins hand it: keep an antenna on it and use a channel you may transmit on.
 On amateur frequencies remember your licence's rules (identification, no encryption: nothing here is encrypted).
@@ -59,12 +60,15 @@ ATAK from the Google Play Store only loads plugins signed by TAK.gov. This APK i
 so it loads in ATAK builds that take third-party plugins (the SDK's developer build, or an organisation's build);
 for the Play Store build, submit it to TAK.gov's third-party plugin signing.
 
-### WinTAK (Windows)
+### TAKX (Windows, Linux)
 
-1. Close WinTAK. Unzip `RFDatalink-WinTAK-<version>.zip` into `%APPDATA%\wintak\plugins\` (you get a
-   `RfDatalink` folder there).
-2. Start WinTAK, click **RF Datalink** on the ribbon, pick the cable's COM port, press **Connect**.
-   It reconnects to that port whenever WinTAK starts.
+1. Close TAKX. Copy `RFDatalink-TAKX-<version>.jar` into TAKX's `plugins` folder (in its installation folder).
+2. Start TAKX. RF Datalink starts by itself and adds an **RF Datalink** button to the toolbar. Open it, pick the
+   cable's port, press **Connect**. It reconnects to that port whenever TAKX starts.
+
+TAKX-CIV loads plugins that aren't TAK.gov-signed. What the radio hears reaches TAKX through a TCP input the plugin
+adds on port 48117; the plugin itself only connects to it on this computer's loopback, but TAKX opens that port on
+every network interface, so firewall it if the computer is on an untrusted network.
 
 ## Using it
 
@@ -76,6 +80,7 @@ The status line goes grey (disconnected), amber (talking to the radio) to green 
   most every *N* seconds (default 120, minimum 15), sooner after a 100 m move.
 - **Pass what the radio hears on to my TAK network** (off by default): also sends what came over the radio to your
   TAK server / mesh, making this device a gateway between the radio net and the network.
+- Settings are kept per user (ATAK's preferences; Java preferences for TAKX).
 - **Voice messages**: hold the button, speak (up to 30 s), release. The log shows the air time. Messages from others
   play as they arrive (*Play voice messages as they arrive*) and stay in the list with a **Play** button.
   *Voice quality*: 1200 (default), 700C (least air time), 1600 or 2400 (clearer, more air time).
@@ -88,47 +93,47 @@ short voice messages.
 
 ## Building
 
-Every push runs [.github/workflows/build.yml](.github/workflows/build.yml): the core's tests in Java and C#,
-compile checks of both plugins, Codec2 for Android and Windows, the plugins, and a RadioFoundry DM-32UV image.
-**A push to `main` publishes a GitHub release** with the ATAK APK, the WinTAK zip and the firmware; the release notes
+Every push runs [.github/workflows/build.yml](.github/workflows/build.yml): the core's tests, a compile check of the
+ATAK plugin, a check of the TAKX API stand-ins against TAKX's own source, Codec2 for Android, Windows and Linux (each
+run through a smoke test), both plugins and a RadioFoundry DM-32UV image. **A push to `main` (or running the workflow
+by hand on `main`) publishes a GitHub release** with the ATAK APK, the TAKX jar and the firmware; the release notes
 list the commits since the previous release.
 
-The plugins build against TAK's SDKs, which TAK.gov distributes to registered developers. Give the workflow access
-with repository secrets:
+No TAK.gov account is needed:
 
-| Secret | For |
-|---|---|
-| `SIGNING_KEYSTORE_BASE64`, `SIGNING_KEYSTORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD` | Signing the APK (the same names as the other projects). Without them the APK is unsigned and no release is made |
-| `TAKREPO_USER`, `TAKREPO_PASSWORD` | The ATAK SDK from TAK.gov's Artifactory (`atak-gradle-takdev`); variable `TAKREPO_URL` to point elsewhere |
-| `ATAK_SDK_URL` | Or: a URL of the ATAK SDK zip (the one with `atak-gradle-takdev.jar` and `main.jar`) |
-| `WINTAK_SDK_URL` | A URL of a zip holding the WinTAK SDK's NuGet packages (`WinTak-Dependencies.*.nupkg` and the packages beside it) |
-| `SDK_DOWNLOAD_TOKEN` | Optional: sent as `Authorization: Bearer` with the two SDK URLs (a private release asset, for instance) |
+- **ATAK**: the build downloads the ATAK-CIV SDK from the TAK Product Center's public GitHub releases
+  ([TAK-Product-Center/atak-civ](https://github.com/TAK-Product-Center/atak-civ/releases)), the newest by default,
+  and builds for the ATAK version that SDK is. Repository variable `ATAK_CIV_RELEASE` picks another release tag;
+  set it to `url` to use an SDK zip of your own from the `ATAK_SDK_URL` secret instead.
+- **TAKX**: TAKX is open source ([TAK-Product-Center/TAKX](https://github.com/TAK-Product-Center/TAKX)), but its
+  build needs TAK.gov's Artifactory. The plugin compiles against stand-ins for the API types it uses
+  ([takx/api-stubs](takx/api-stubs/README.md)), which CI compares with TAKX's real source for 5.7, 5.8, 5.8.1 and
+  `develop`. A headless test runs the real plugin class against fake TAKX services and a simulated radio.
 
-Repository variables: `ATAK_VERSION` (default `5.6.0`; the plugin only loads in that ATAK version),
-`RADIOFOUNDRY_REF` (the firmware's branch or tag, default `main`).
-
-Without the SDK secrets the workflow still tests the core and compile-checks both plugins, and says which secrets
-are missing. Version numbers are `VERSION` plus the run number (`1.0.42`).
+Signing: `SIGNING_KEYSTORE_BASE64`, `SIGNING_KEYSTORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD` (the
+same names as the other projects; the key password falls back to the keystore's). Releases need a signed APK.
+Version numbers are `VERSION` plus the run number (`1.0.42`).
 
 Locally:
 
 ```
-./gradlew check                                         # the Java core's tests
-dotnet run --project wintak/RfDatalink.Core.Tests       # the C# core's tests
-scripts/build-codec2.sh android build/codec2-android    # Codec2 for the APK (needs the NDK)
-./gradlew -p atak assembleCivRelease -Ptakrepo.url=... -Ptakrepo.user=... -Ptakrepo.password=...
+./gradlew check                                          # the Java core's tests
+./gradlew -p takx check                                  # the TAKX plugin and its glue test (no Codec2 inside)
+scripts/build-codec2.sh desktop build/natives            # rfdlcodec2 for this machine (needs JAVA_HOME)
+./gradlew -p takx -Prfdl.natives=$PWD/build/natives jar  # the TAKX jar with it
+scripts/build-codec2.sh android build/codec2-android     # Codec2 for the APK (needs the NDK)
 ```
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `core-java/` | The datalink in plain Java: PPP, IPv4/UDP, the protocol, CoT compression, pacing, repair. Used by the ATAK plugin; tested with a simulated radio |
-| `wintak/RfDatalink.Core/` | The same in C# for WinTAK, checked byte for byte against `testvectors/vectors.txt` |
+| `core-java/` | The datalink in plain Java: PPP, IPv4/UDP, the protocol, CoT compression, pacing, repair, the Codec2 binding. Shared by both plugins; tested with a simulated radio |
 | `atak/` | The ATAK plugin (USB serial, the drop-down, voice, ATAK's CoT hooks) |
-| `wintak/RfDatalink.WinTak/` | The WinTAK plugin (COM port, the dock pane, voice, WinTAK's CoT hooks) |
-| `native/android/` | The Codec2 JNI library |
-| `scripts/` | Codec2 builds, the ATAK compile check |
+| `takx/plugin/` | The TAKX plugin (serial port, the panel, voice, TAKX's CoT hooks) |
+| `takx/api-stubs/` | Compile-only stand-ins for TAKX's API |
+| `native/` | The Codec2 JNI library (`jni/`), built for Android (`android/`) and Windows / Linux (`desktop/`) |
+| `scripts/` | Codec2 builds, the ATAK compile check, the TAKX stand-in check |
 
 ## Licence
 
