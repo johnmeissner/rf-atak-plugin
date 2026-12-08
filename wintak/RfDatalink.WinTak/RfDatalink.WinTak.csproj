@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    RF Datalink for WinTAK: a WinTAK plugin (MEF / Prism module) on .NET Framework 4.8, x64.
+    It builds against the WinTAK SDK's NuGet packages (WinTak-Dependencies, from TAK.gov). Point NuGet at them:
+      dotnet build -p:WinTakDepsVersion=<version> with a nuget source holding WinTak-Dependencies.<version>.nupkg
+    WinTAK's own assemblies are referenced only: they are not copied next to the plugin.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <LangVersion>7.3</LangVersion>
+    <RootNamespace>RfDatalink.Plugin</RootNamespace>
+    <AssemblyName>RfDatalink.WinTak</AssemblyName>
+    <WinTakDepsVersion Condition="'$(WinTakDepsVersion)' == ''">5.4.0.155</WinTakDepsVersion>
+    <Version Condition="'$(Version)' == ''">1.0.0</Version>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <Company>johnmeissner</Company>
+    <Product>RF Datalink for WinTAK</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.ComponentModel.Composition" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Prism.Mef" Version="6.3.1" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+
+  <!-- The real WinTAK SDK, or (CI's compile check, -p:WinTakStubs=true) stand-ins with the same signatures. -->
+  <ItemGroup Condition="'$(WinTakStubs)' != 'true'">
+    <PackageReference Include="WinTak-Dependencies" Version="$(WinTakDepsVersion)" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(WinTakStubs)' == 'true'">
+    <ProjectReference Include="..\WinTakStubs\WinTakStubs.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RfDatalink.Core\RfDatalink.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Resources\rfdl.png" />
+  </ItemGroup>
+
+  <!-- libcodec2.dll (scripts/build-codec2.sh mingw) goes next to the plugin when it is there. -->
+  <ItemGroup Condition="Exists('$(Codec2Dll)')">
+    <None Include="$(Codec2Dll)" Link="libcodec2.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RF Datalink</string>
+    <string name="app_desc">CoT, chat, voice messages and DMR text over a RadioFoundry DMR radio (DM-32UV) on its USB programming cable.</string>
+    <string name="connect">Connect</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="hold_to_record">Hold to record a voice message</string>
+    <string name="recording">Recording… release to send</string>
+    <string name="send">Send</string>
+    <string name="apply">Apply</string>
+    <string name="destination">Send to</string>
+    <string name="talkgroup">Talkgroup</string>
+    <string name="private_call">Radio ID</string>
+    <string name="share_pli">Send my position</string>
+    <string name="pli_every">every (s)</string>
+    <string name="share_chat">Send chat</string>
+    <string name="share_other">Send markers and other CoT</string>
+    <string name="relay">Pass what the radio hears on to my TAK network</string>
+    <string name="all_groups">Hear every talkgroup</string>
+    <string name="auto_connect">Connect when the cable is plugged in</string>
+    <string name="voice_messages">Voice messages</string>
+    <string name="dmr_text">DMR text message (any DMR radio)</string>
+    <string name="dmr_text_hint">Text, up to 140 characters</string>
+    <string name="dmr_text_to">To (talkgroup or radio ID)</string>
+    <string name="tms">Motorola TMS</string>
+    <string name="log">Log</string>
+    <string name="codec">Voice quality</string>
+    <string name="autoplay">Play voice messages as they arrive</string>
+    <string name="play">Play</string>
+</resources>

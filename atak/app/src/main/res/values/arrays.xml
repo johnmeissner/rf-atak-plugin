@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="codec_names">
+        <item>Codec2 1200 (default, ~1.2 s air per s)</item>
+        <item>Codec2 700C (lowest air time)</item>
+        <item>Codec2 1600 (clearer)</item>
+        <item>Codec2 2400</item>
+    </string-array>
+    <integer-array name="codec_modes">
+        <item>5</item>
+        <item>8</item>
+        <item>2</item>
+        <item>1</item>
+    </integer-array>
+</resources>

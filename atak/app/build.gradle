@@ -1,0 +1,205 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 johnmeissner (rf-atak-plugin)
+//
+// RF Datalink for ATAK. Built like TAK's plugin template (atak-gradle-takdev): against the ATAK SDK of
+// ATAK_VERSION, from TAK.gov's Artifactory or an SDK unpacked two directories up.
+//
+// Gradle properties (-P or local.properties):
+//   takrepo.url / takrepo.user / takrepo.password   the SDK from Artifactory (else takdev.plugin, an unpacked SDK)
+//   atak.version                                     ATAK the plugin is for (default below)
+//   rfdl.version / rfdl.build                        version name and build number (CI sets them)
+//   rfdl.core                                        the shared core's sources (default ../core-java)
+//   rfdl.native / codec2.android                     the JNI CMake project and the prebuilt Codec2 (scripts/build-codec2.sh)
+//   rfdl.ndkPath                                     the NDK to build with (the one Codec2 was built with)
+//   takReleaseKeyFile, takReleaseKeyFilePassword, takReleaseKeyAlias, takReleaseKeyPassword   release signing
+
+buildscript {
+    ext.getValueFromPropertiesFile = { propFile, key ->
+        if (!propFile.isFile() || !propFile.canRead())
+            return null
+        def prop = new Properties()
+        def reader = propFile.newReader()
+        try {
+            prop.load(reader)
+        } finally {
+            reader.close()
+        }
+        return prop.get(key)
+    }
+
+    ext.getProp = { name, defValue ->
+        def prop = project.properties[name] ?:
+                getValueFromPropertiesFile(project.rootProject.file('local.properties'), name)
+        return (null == prop) ? defValue : prop
+    }
+
+    ext.ATAK_VERSION = getProp('atak.version', '5.6.0')
+    ext.PLUGIN_VERSION = getProp('rfdl.version', '1.0.0')
+
+    def takdevVersion = getProp('takdev.version', '3.+')
+    def urlKey = 'takrepo.url'
+    ext.isDevKitEnabled = { -> return getProp(urlKey, null) != null }
+    ext.takrepoUrl = getProp(urlKey, 'https://localhost/')
+    ext.takrepoUser = getProp('takrepo.user', 'invalid')
+    ext.takrepoPassword = getProp('takrepo.password', 'invalid')
+    ext.takdevPlugin = getProp('takdev.plugin', "${rootDir}/../../atak-gradle-takdev.jar")
+
+    repositories {
+        google()
+        mavenCentral()
+        mavenLocal()
+        maven {
+            url = takrepoUrl
+            credentials {
+                username = takrepoUser
+                password = takrepoPassword
+            }
+        }
+    }
+    dependencies {
+        if (isDevKitEnabled()) {
+            classpath "com.atakmap.gradle:atak-gradle-takdev:${takdevVersion}"
+        } else {
+            classpath files(takdevPlugin)
+        }
+    }
+}
+
+plugins {
+    id("com.android.application")
+}
+apply plugin: 'atak-takdev-plugin'
+
+def coreDir = getProp('rfdl.core', "${rootDir}/../core-java/src/main/java")
+def nativeDir = getProp('rfdl.native', "${rootDir}/../native/android")
+def codec2Root = getProp('codec2.android', "${rootDir}/../build/codec2-android")
+def ndkDir = getProp('rfdl.ndkPath', System.getenv('ANDROID_NDK_LATEST_HOME') ?: System.getenv('ANDROID_NDK_HOME'))
+def buildNumber = Integer.parseInt(getProp('rfdl.build', '1').toString())
+
+def supportedFlavors = [
+        [name: 'civ', default: true],
+]
+
+android {
+    compileSdk 35
+    namespace 'me.radiomesh.rfdl.atak'
+    if (ndkDir) {
+        ndkPath ndkDir
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    signingConfigs {
+        release {
+            def kf = getProp('takReleaseKeyFile', null)
+            if (kf != null) {
+                storeFile file(kf)
+                storePassword getProp('takReleaseKeyFilePassword', '')
+                keyAlias getProp('takReleaseKeyAlias', '')
+                keyPassword getProp('takReleaseKeyPassword', '')
+            }
+        }
+        debug {
+            def kf = getProp('takDebugKeyFile', getProp('takReleaseKeyFile', null))
+            if (kf != null) {
+                storeFile file(kf)
+                storePassword getProp('takDebugKeyFilePassword', getProp('takReleaseKeyFilePassword', ''))
+                keyAlias getProp('takDebugKeyAlias', getProp('takReleaseKeyAlias', ''))
+                keyPassword getProp('takDebugKeyPassword', getProp('takReleaseKeyPassword', ''))
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            debuggable true
+            matchingFallbacks = ['sdk']
+        }
+        release {
+            minifyEnabled true
+            proguardFile 'proguard-gradle.txt'
+            if (getProp('takReleaseKeyFile', null) != null) {
+                signingConfig signingConfigs.release
+            }
+            matchingFallbacks = ['odk']
+        }
+    }
+
+    flavorDimensions "application"
+
+    productFlavors {
+        supportedFlavors.each { flav ->
+            "${flav.name}" {
+                getIsDefault().set(flav.default)
+                dimension "application"
+                matchingFallbacks = ['civ']
+                def pluginApiFlavor = flav.name.equals('gov') ? 'CIV' : "${flav.name.toUpperCase()}"
+                manifestPlaceholders = [atakApiVersion: "com.atakmap.app@" + ATAK_VERSION + ".${pluginApiFlavor}"]
+            }
+        }
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+        resources {
+            excludes += ['META-INF/INDEX.LIST']
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs += [coreDir]
+            setProperty("archivesBaseName", "ATAK-Plugin-RFDatalink-" + PLUGIN_VERSION + "-" + ATAK_VERSION)
+        }
+        debug.setRoot('build-types/debug')
+        release.setRoot('build-types/release')
+    }
+
+    defaultConfig {
+        applicationId 'me.radiomesh.rfdl.atak'
+        minSdkVersion 26
+        targetSdkVersion 34
+        versionCode buildNumber
+        versionName PLUGIN_VERSION + " - [" + ATAK_VERSION + "]"
+        buildConfigField 'String', 'ATAK_VERSION', "\"${ATAK_VERSION}\""
+        ndk {
+            abiFilters "arm64-v8a", "armeabi-v7a", "x86_64"
+        }
+        externalNativeBuild {
+            cmake {
+                arguments "-DCODEC2_ROOT=${codec2Root}", "-DANDROID_STL=none"
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path file("${nativeDir}/CMakeLists.txt")
+            version "3.22.1"
+        }
+    }
+}
+
+afterEvaluate {
+    project.file('proguard-gradle-repackage.txt').text = "-repackageclasses atakplugin.${rootProject.getName()}"
+}
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: '*.jar')
+    // USB serial: CH340, CP210x, FTDI, PL2303, CDC-ACM programming cables.
+    implementation 'com.github.mik3y:usb-serial-for-android:3.8.1'
+}

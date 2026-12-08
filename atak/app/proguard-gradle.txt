@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: MIT
+# RF Datalink: open source, so no obfuscation; ATAK's own classes are mapped as the SDK requires.
+-dontskipnonpubliclibraryclasses
+-dontshrink
+-dontoptimize
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses
+
+-applymapping <atak.proguard.mapping>
+-repackageclasses atakplugin.RFDatalink
+
+-keep class * implements gov.tak.api.plugin.IPlugin { *; }
+-keep class * extends com.atak.plugins.impl.AbstractPluginTool { *; }
+-keep class module-info
+-keep,allowobfuscation @interface gov.tak.api.annotation.DontObfuscate
+-keep @gov.tak.api.annotation.DontObfuscate class * {*;}
+
+# The JNI library binds to these names.
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+-keep class me.radiomesh.rfdl.** { *; }
+-keep class com.hoho.android.usbserial.** { *; }
+
+-keepclassmembers class **.R$* {
+    public static <fields>;
+}
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-dontwarn module-info
+-dontwarn androidx.**
+-dontwarn org.slf4j.**

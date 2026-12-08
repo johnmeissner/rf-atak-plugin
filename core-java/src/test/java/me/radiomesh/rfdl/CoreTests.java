@@ -53,6 +53,7 @@ public final class CoreTests {
         test("CoT slim and mark", CoreTests::slimMark);
         test("CoT policy", CoreTests::policy);
         test("voice message container", CoreTests::voice);
+        test("GeoChat builder", CoreTests::geoChat);
         test("DMR text formats", CoreTests::text);
         test("air time estimate and pacing", CoreTests::pacing);
         test("PPP negotiates with a radio", CoreTests::pppNegotiates);
@@ -261,6 +262,17 @@ public final class CoreTests {
         check(!p.shouldSend("<event uid=\"x\" type=\"t-x-c-t\"/>", self, 0), "pings aren't sent");
         check(p.shouldSend("<event uid=\"marker-1\" type=\"a-h-G\"><point lat=\"1\" lon=\"2\"/></event>", self, 0), "marker");
         eq(CotPolicy.uid(CHAT), "GeoChat.ANDROID-1a2b3c4d5e6f7a8b.All Chat Rooms.4f0b3c9e-1d2a-4c55-9a8e-0b7c6d5e4f3a", "uid");
+    }
+
+    static void geoChat() {
+        String g = CotBuilder.geoChat(CotBuilder.dmrUid(3100002), "DMR 3100002", "a < b & \"c\"", 1796700000000L, 3100002);
+        check(g.contains("type=\"b-t-f\""), "chat type");
+        check(g.contains(">a &lt; b &amp; &quot;c&quot;</remarks>"), "escaped text");
+        check(g.contains("time=\"2026-12-08T"), "time: " + g);
+        check(CotPolicy.fromRadio(g), "marked");
+        eq(CotPolicy.uid(g).startsWith("GeoChat.DMR-3100002.All Chat Rooms."), true, "uid");
+        eq(CotBuilder.callsign(PLI), "KD9XYZ", "callsign");
+        eq(CotBuilder.callsign("<event><detail><contact endpoint=\"x\"/></detail></event>"), null, "no callsign");
     }
 
     static void voice() {

@@ -1,0 +1,1 @@
+package com.atakmap.android.cot; public class CotMapComponent { public static com.atakmap.comms.CotDispatcher getExternalDispatcher(){return null;} public static com.atakmap.comms.CotDispatcher getInternalDispatcher(){return null;} }

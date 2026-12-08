@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="10dp">
+
+        <!-- Connection -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/rfdl_state_dot"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:layout_marginEnd="8dp"
+                android:background="#9E9E9E" />
+
+            <TextView
+                android:id="@+id/rfdl_state"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Disconnected"
+                android:textColor="#FFFFFF"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/rfdl_connect"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/connect" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/rfdl_queue"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#B0BEC5"
+            android:textSize="12sp" />
+
+        <!-- Voice -->
+        <TextView style="@style/RfdlHeader" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/voice_messages" />
+
+        <Button
+            android:id="@+id/rfdl_record"
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:text="@string/hold_to_record"
+            android:textSize="16sp" />
+
+        <CheckBox
+            android:id="@+id/rfdl_autoplay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/autoplay"
+            android:textColor="#FFFFFF" />
+
+        <LinearLayout
+            android:id="@+id/rfdl_voice_list"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <!-- Where it goes -->
+        <TextView style="@style/RfdlHeader" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/destination" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <RadioGroup
+                android:id="@+id/rfdl_dest_kind"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/rfdl_dest_tg"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="@string/talkgroup"
+                    android:textColor="#FFFFFF" />
+
+                <RadioButton
+                    android:id="@+id/rfdl_dest_id"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/private_call"
+                    android:textColor="#FFFFFF" />
+            </RadioGroup>
+
+            <EditText
+                android:id="@+id/rfdl_dest"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:inputType="number"
+                android:maxLength="8"
+                android:textColor="#FFFFFF" />
+
+            <Button
+                android:id="@+id/rfdl_dest_apply"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/apply" />
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/rfdl_all_groups"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/all_groups"
+            android:textColor="#FFFFFF" />
+
+        <!-- What goes -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/rfdl_pli"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/share_pli"
+                android:textColor="#FFFFFF" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="@string/pli_every"
+                android:textColor="#B0BEC5" />
+
+            <EditText
+                android:id="@+id/rfdl_pli_interval"
+                android:layout_width="70dp"
+                android:layout_height="wrap_content"
+                android:inputType="number"
+                android:maxLength="5"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <CheckBox
+            android:id="@+id/rfdl_chat"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/share_chat"
+            android:textColor="#FFFFFF" />
+
+        <CheckBox
+            android:id="@+id/rfdl_other"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/share_other"
+            android:textColor="#FFFFFF" />
+
+        <CheckBox
+            android:id="@+id/rfdl_relay"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/relay"
+            android:textColor="#FFFFFF" />
+
+        <CheckBox
+            android:id="@+id/rfdl_auto"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/auto_connect"
+            android:textColor="#FFFFFF" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:text="@string/codec"
+                android:textColor="#B0BEC5" />
+
+            <Spinner
+                android:id="@+id/rfdl_codec"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:spinnerMode="dialog" />
+        </LinearLayout>
+
+        <!-- DMR text -->
+        <TextView style="@style/RfdlHeader" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/dmr_text" />
+
+        <EditText
+            android:id="@+id/rfdl_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/dmr_text_hint"
+            android:inputType="textCapSentences"
+            android:maxLength="140"
+            android:textColor="#FFFFFF"
+            android:textColorHint="#78909C" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <EditText
+                android:id="@+id/rfdl_text_to"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:hint="@string/dmr_text_to"
+                android:inputType="number"
+                android:maxLength="8"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#78909C" />
+
+            <RadioGroup
+                android:id="@+id/rfdl_text_kind"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/rfdl_text_tg"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="TG"
+                    android:textColor="#FFFFFF" />
+
+                <RadioButton
+                    android:id="@+id/rfdl_text_id"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="ID"
+                    android:textColor="#FFFFFF" />
+            </RadioGroup>
+
+            <CheckBox
+                android:id="@+id/rfdl_text_tms"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/tms"
+                android:textColor="#FFFFFF" />
+
+            <Button
+                android:id="@+id/rfdl_text_send"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/send" />
+        </LinearLayout>
+
+        <!-- Log -->
+        <TextView style="@style/RfdlHeader" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/log" />
+
+        <TextView
+            android:id="@+id/rfdl_log"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textColor="#CFD8DC"
+            android:textIsSelectable="true"
+            android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

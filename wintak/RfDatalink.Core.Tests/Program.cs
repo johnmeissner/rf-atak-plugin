@@ -50,6 +50,15 @@ namespace RfDatalink.Core.Tests
                 Eq(AirScheduler.AirtimeMs(50).ToString(), _v["airtime_50"], "50");
             });
             Test("CoT policy", Policy);
+            Test("GeoChat builder", () =>
+            {
+                string g = CotBuilder.GeoChat(CotBuilder.DmrUid(3100002), "DMR 3100002", "a < b & \"c\"", 1796700000000L, 3100002);
+                Check(g.Contains(">a &lt; b &amp; &quot;c&quot;</remarks>"), "escaped");
+                Check(g.Contains("time=\"2026-12-08T"), "time: " + g);
+                Check(CotPolicy.FromRadio(g), "marked");
+                Check(CotPolicy.Uid(g).StartsWith("GeoChat.DMR-3100002.All Chat Rooms."), "uid");
+                Eq(CotBuilder.Callsign(_v["cot_pli_slim"]), "KD9XYZ", "callsign");
+            });
             Test("reassembler gaps", Gaps);
             Test("two datalinks over a fake air", EndToEnd);
             Test("a lost piece is asked for again", RepairEndToEnd);

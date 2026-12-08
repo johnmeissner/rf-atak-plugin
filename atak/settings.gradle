@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: MIT
+// The ATAK plugin. It builds against the ATAK SDK, either from TAK.gov's Artifactory (takrepo.url, takrepo.user,
+// takrepo.password) or from an unpacked SDK two directories up (the SDK's plugins/ layout, takdev.plugin).
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url "https://jitpack.io" }
+    }
+}
+rootProject.name = 'RFDatalink'
+include ':app'

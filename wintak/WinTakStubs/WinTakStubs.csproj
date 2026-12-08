@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Compile-only stand-ins for the few WinTAK SDK types the plugin uses, with the signatures of WinTAK's
+    SDK documentation. CI builds the plugin against these on every push (-p:WinTakStubs=true) to check the code
+    when the real SDK (WINTAK_SDK_URL) isn't there. Never shipped.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>WinTakStubs</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.ComponentModel.Composition" />
+  </ItemGroup>
+</Project>
