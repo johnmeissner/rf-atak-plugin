@@ -16,6 +16,7 @@ public final class PluginNativeLoader {
     private PluginNativeLoader() {}
 
     public static synchronized void init(Context pluginContext) {
+        me.radiomesh.rfdl.codec.Codec2.setLoader(() -> load("rfdlcodec2"));
         if (dir == null) {
             try {
                 dir = pluginContext.getPackageManager()

@@ -1,17 +1,16 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 johnmeissner (rf-atak-plugin)
 #
-# Every push: the core's tests (Java and C#), Codec2, the ATAK plugin, the WinTAK plugin and a matching DM-32UV
-# RadioFoundry image. Pushes to main publish them together as a GitHub release (tag v<VERSION>.<run>) whose notes
-# list the commits since the last release.
+# Every push: the core's tests, the ATAK plugin (built against the public ATAK-CIV SDK that the TAK Product Center
+# publishes on GitHub), the TAKX plugin with Codec2 for Windows and Linux, and a matching DM-32UV RadioFoundry image.
+# Pushes to main (and manual runs on main) publish them as a GitHub release, tag v<VERSION>.<run>, whose notes list
+# the commits since the last release.
 #
-# Secrets (same signing names as the other projects):
-#   SIGNING_KEYSTORE_BASE64, SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD   APK signing
-#   TAKREPO_USER, TAKREPO_PASSWORD   the ATAK SDK from TAK.gov's Artifactory (variable TAKREPO_URL to override)
-#   ATAK_SDK_URL                     or: a zip of the ATAK SDK (with atak-gradle-takdev.jar), when there is no Artifactory account
-#   WINTAK_SDK_URL                   a zip holding the WinTAK SDK's NuGet packages (WinTak-Dependencies.*.nupkg)
-#   SDK_DOWNLOAD_TOKEN               optional: sent as "Authorization: Bearer" with the two SDK URLs
-# Variables: ATAK_VERSION (default 5.6.0), RADIOFOUNDRY_REF (firmware branch or tag, default main)
+# Secrets: SIGNING_KEYSTORE_BASE64, SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD (APK signing;
+# the key password falls back to the keystore's). Optional: ATAK_SDK_URL, an SDK zip of your own, used only when
+# the variable ATAK_CIV_RELEASE is "url".
+# Variables: ATAK_CIV_RELEASE (a tag of github.com/TAK-Product-Center/atak-civ, default its latest release),
+# RADIOFOUNDRY_REF (the firmware's branch or tag, default main).
 name: Build & release
 
 on:
@@ -43,19 +42,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
-      - name: Core tests and protocol vectors
+      - name: Core tests (PPP, protocol, two datalinks over a simulated radio)
         run: ./gradlew --console=plain check
-      - name: ATAK plugin compile check (android.jar and ATAK stand-ins, SDK or not)
+      - name: ATAK plugin compile check (android.jar and ATAK stand-ins)
         run: scripts/atak-compile-check.sh
 
-  core-cs:
+  takx-api-check:
+    # The TAKX stand-ins (takx/api-stubs) must match TAKX's real API, in each release it supports.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '8.0.x' }
-      - name: C# core tests against core-java's vectors
-        run: dotnet run -c Release --project wintak/RfDatalink.Core.Tests -- testvectors/vectors.txt
+      - name: Compare with TAKX's source
+        run: |
+          set -eu
+          for ref in release/5.7 release/5.8 release/5.8.1 develop; do
+            d="$RUNNER_TEMP/takx-${ref//\//-}"
+            git clone -q --depth 1 --branch "$ref" https://github.com/TAK-Product-Center/TAKX "$d"
+            echo "== TAKX $ref ($(cat "$d/platformVersion.txt"))"
+            python3 scripts/check-takx-stubs.py takx/api-stubs/src/main/java "$d"
+          done
 
   codec2-android:
     runs-on: ubuntu-latest
@@ -76,14 +81,91 @@ jobs:
             cmake -S native/android -B "build/jni-$abi" -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake" \
               -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26 -DCODEC2_ROOT="$PWD/build/codec2-android" -DCMAKE_BUILD_TYPE=Release >/dev/null
             cmake --build "build/jni-$abi"
-            "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "build/jni-$abi/librfdlcodec2.so" | grep -c Java_me_radiomesh_rfdl_atak_Codec2_ | grep -qx 6 \
-              || { echo "::error::$abi: JNI symbols missing"; exit 1; }
+            "$ANDROID_NDK_LATEST_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "build/jni-$abi/librfdlcodec2.so" \
+              | grep -c Java_me_radiomesh_rfdl_codec_Codec2_ | grep -qx 6 || { echo "::error::$abi: JNI symbols missing"; exit 1; }
             ls -l "build/jni-$abi/librfdlcodec2.so"
           done
       - uses: actions/upload-artifact@v4
         with:
           name: codec2-android
           path: build/codec2-android
+          if-no-files-found: error
+
+  natives-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - name: rfdlcodec2 for Linux x86_64
+        run: scripts/build-codec2.sh desktop build/natives
+      - name: Smoke test through the JNI class
+        run: |
+          mkdir -p "$RUNNER_TEMP/c" && javac -d "$RUNNER_TEMP/c" core-java/src/main/java/me/radiomesh/rfdl/codec/Codec2.java \
+            core-java/src/test/java/me/radiomesh/rfdl/codec/Codec2Smoke.java
+          java -Djava.library.path=build/natives/linux-x86_64 -cp "$RUNNER_TEMP/c" me.radiomesh.rfdl.codec.Codec2Smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-linux
+          path: build/natives
+          if-no-files-found: error
+
+  natives-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: >-
+            git
+            make
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-binutils
+      - name: rfdlcodec2.dll for Windows x86_64
+        shell: msys2 {0}
+        run: |
+          export JAVA_HOME="$(cygpath -u "$JAVA_HOME")"
+          scripts/build-codec2.sh desktop build/natives
+      - name: Smoke test through the JNI class
+        shell: bash
+        run: |
+          mkdir -p c && javac -d c core-java/src/main/java/me/radiomesh/rfdl/codec/Codec2.java \
+            core-java/src/test/java/me/radiomesh/rfdl/codec/Codec2Smoke.java
+          java -Djava.library.path=build/natives/windows-x86_64 -cp c me.radiomesh.rfdl.codec.Codec2Smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: natives-windows
+          path: build/natives
+          if-no-files-found: error
+
+  takx:
+    needs: [version, core-java, takx-api-check, natives-linux, natives-windows]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/download-artifact@v4
+        with: { name: natives-linux, path: build/natives }
+      - uses: actions/download-artifact@v4
+        with: { name: natives-windows, path: build/natives }
+      - name: Build, test (fake TAKX services and a simulated radio) and check the plugin jar
+        run: |
+          ls -R build/natives
+          ./gradlew --console=plain -p takx -Prfdl.version="$VERSION" -Prfdl.natives="$PWD/build/natives" check
+          mkdir -p out && cp takx/plugin/build/libs/RFDatalink-TAKX-*.jar out/
+          unzip -l out/*.jar | awk '{print $4}' | grep -E '^(lib/|natives/)' | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: takx-plugin
+          path: out/*.jar
           if-no-files-found: error
 
   atak:
@@ -95,12 +177,9 @@ jobs:
       atak_version: ${{ steps.build.outputs.atak_version }}
     env:
       VERSION: ${{ needs.version.outputs.version }}
-      ATAK_VERSION: ${{ vars.ATAK_VERSION || '5.6.0' }}
-      TAKREPO_URL: ${{ vars.TAKREPO_URL || 'https://artifacts.tak.gov/artifactory/maven' }}
-      TAKREPO_USER: ${{ secrets.TAKREPO_USER }}
-      TAKREPO_PASSWORD: ${{ secrets.TAKREPO_PASSWORD }}
+      ATAK_CIV_RELEASE: ${{ vars.ATAK_CIV_RELEASE }}
       ATAK_SDK_URL: ${{ secrets.ATAK_SDK_URL }}
-      SDK_DOWNLOAD_TOKEN: ${{ secrets.SDK_DOWNLOAD_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
       SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
       SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
       SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
@@ -113,18 +192,55 @@ jobs:
         with:
           name: codec2-android
           path: build/codec2-android
-      - name: Build the plugin APK
-        id: build
+      - name: Get the ATAK-CIV SDK
+        id: sdk
         run: |
           set -euo pipefail
-          if [ -z "$TAKREPO_USER" ] && [ -z "$ATAK_SDK_URL" ]; then
-            echo "::warning::No ATAK SDK: set TAKREPO_USER/TAKREPO_PASSWORD (TAK.gov Artifactory) or ATAK_SDK_URL. The ATAK plugin wasn't built."
-            echo "built=false" >> "$GITHUB_OUTPUT"; echo "signed=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          mkdir -p "$RUNNER_TEMP/atak-sdk"
+          if [ "${ATAK_CIV_RELEASE:-}" = url ]; then
+            [ -n "$ATAK_SDK_URL" ] || { echo "::error::ATAK_CIV_RELEASE is 'url' but there is no ATAK_SDK_URL secret"; exit 1; }
+            curl -fsSL -o "$RUNNER_TEMP/atak-sdk.zip" "$ATAK_SDK_URL"
+            echo "source=ATAK_SDK_URL" >> "$GITHUB_OUTPUT"
+          else
+            repo=TAK-Product-Center/atak-civ
+            tag=${ATAK_CIV_RELEASE:-}
+            [ -n "$tag" ] || tag=$(gh release view -R "$repo" --json tagName -q .tagName)
+            echo "ATAK-CIV release $tag of $repo; its files:"
+            gh release view "$tag" -R "$repo" --json assets -q '.assets[] | "\(.name)\t\(.size)"' | tee "$RUNNER_TEMP/assets.txt"
+            asset=$(cut -f1 "$RUNNER_TEMP/assets.txt" | grep -iE 'sdk.*\.zip$' | head -1 || true)
+            [ -n "$asset" ] || asset=$(cut -f1 "$RUNNER_TEMP/assets.txt" | grep -iE '\.zip$' | head -1 || true)
+            [ -n "$asset" ] || { echo "::error::no SDK zip in release $tag of $repo"; exit 1; }
+            gh release download "$tag" -R "$repo" -p "$asset" -O "$RUNNER_TEMP/atak-sdk.zip"
+            echo "source=$repo $tag ($asset)" >> "$GITHUB_OUTPUT"
           fi
-          props=(-Patak.version="$ATAK_VERSION" -Prfdl.version="$VERSION" -Prfdl.build="${{ github.run_number }}"
+          unzip -q "$RUNNER_TEMP/atak-sdk.zip" -d "$RUNNER_TEMP/atak-sdk"
+          # An SDK zip may hold the SDK as a zip of its own.
+          if [ -z "$(find "$RUNNER_TEMP/atak-sdk" -name atak-gradle-takdev.jar | head -1)" ]; then
+            for z in $(find "$RUNNER_TEMP/atak-sdk" -iname '*.zip' | head -5); do unzip -q -o "$z" -d "$(dirname "$z")"; done
+          fi
+          takdev=$(find "$RUNNER_TEMP/atak-sdk" -name 'atak-gradle-takdev.jar' | head -1)
+          [ -n "$takdev" ] || { echo "::error::no atak-gradle-takdev.jar in the SDK"; find "$RUNNER_TEMP/atak-sdk" -maxdepth 3 | head -50; exit 1; }
+          echo "takdev=$takdev" >> "$GITHUB_OUTPUT"
+          echo "sdk=$(dirname "$takdev")" >> "$GITHUB_OUTPUT"
+      - name: Build the plugin APK
+        id: build
+        env:
+          SDK: ${{ steps.sdk.outputs.sdk }}
+          TAKDEV: ${{ steps.sdk.outputs.takdev }}
+        run: |
+          set -euo pipefail
+          echo "ATAK SDK: $(cat "$SDK/VERSION.txt" 2>/dev/null || basename "$SDK") from ${{ steps.sdk.outputs.source }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Build for the ATAK this SDK is: its version from the SDK, the plugin entry point its main.jar has.
+          atakver=$(grep -rhoE "ATAK_VERSION *= *['\"][0-9.]+['\"]" "$SDK/plugin-examples" "$SDK/plugins" 2>/dev/null \
+            | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
+          [ -n "$atakver" ] || atakver=$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' "$SDK/VERSION.txt" 2>/dev/null | head -1 || true)
+          [ -n "$atakver" ] || { echo "::error::can't tell which ATAK the SDK is for"; exit 1; }
+          if unzip -l "$SDK/main.jar" | grep -q 'gov/tak/api/plugin/IPlugin.class'; then api=iplugin; else api=legacy; fi
+          echo "Building for ATAK $atakver, $api plugin entry point" | tee -a "$GITHUB_STEP_SUMMARY"
+          props=(-Patak.version="$atakver" -Prfdl.pluginApi="$api" -Prfdl.version="$VERSION" -Prfdl.build="${{ github.run_number }}"
                  -Prfdl.core="$GITHUB_WORKSPACE/core-java/src/main/java" -Prfdl.native="$GITHUB_WORKSPACE/native/android"
-                 -Pcodec2.android="$GITHUB_WORKSPACE/build/codec2-android" -Prfdl.ndkPath="$ANDROID_NDK_LATEST_HOME")
+                 -Pcodec2.android="$GITHUB_WORKSPACE/build/codec2-android" -Prfdl.ndkPath="$ANDROID_NDK_LATEST_HOME"
+                 -Ptakdev.plugin="$TAKDEV")
           signed=false
           if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
             echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
@@ -132,139 +248,35 @@ jobs:
                     -PtakReleaseKeyAlias="$SIGNING_KEY_ALIAS" -PtakReleaseKeyPassword="${SIGNING_KEY_PASSWORD:-$SIGNING_KEYSTORE_PASSWORD}")
             signed=true
           else
-            echo "::warning::No SIGNING_KEYSTORE_BASE64 secret: the APK is unsigned and no release will be published."
+            echo "::warning::No SIGNING_KEYSTORE_BASE64 secret: the APK is unsigned."
           fi
-          # The SDK zip first: TAK.gov's Artifactory doesn't answer GitHub's runners.
-          if [ -z "$ATAK_SDK_URL" ]; then
-            proj="$GITHUB_WORKSPACE/atak"
-            props+=(-Ptakrepo.url="$TAKREPO_URL" -Ptakrepo.user="$TAKREPO_USER" -Ptakrepo.password="$TAKREPO_PASSWORD" -Ptakrepo.force=true)
-          else
-            auth=(); [ -n "$SDK_DOWNLOAD_TOKEN" ] && auth=(-H "Authorization: Bearer $SDK_DOWNLOAD_TOKEN")
-            curl -fsSL "${auth[@]}" -o "$RUNNER_TEMP/atak-sdk.zip" "$ATAK_SDK_URL"
-            mkdir -p "$RUNNER_TEMP/atak-sdk" && unzip -q "$RUNNER_TEMP/atak-sdk.zip" -d "$RUNNER_TEMP/atak-sdk"
-            takdev=$(find "$RUNNER_TEMP/atak-sdk" -name 'atak-gradle-takdev.jar' | head -1)
-            [ -n "$takdev" ] || { echo "::error::no atak-gradle-takdev.jar in the SDK zip"; exit 1; }
-            sdk=$(dirname "$takdev")
-            # The SDK's plugins sit two directories below it (TAK's template layout).
-            proj="$sdk/plugins/rfdatalink"
-            mkdir -p "$proj" && cp -r atak/. "$proj/"
-            props+=(-Ptakdev.plugin="$takdev")
-            # Build for the ATAK this SDK is (its examples name it), with the entry point its main.jar has.
-            sdkver=$(grep -rhoE 'ATAK_VERSION *= *"[0-9.]+"' "$sdk/plugin-examples" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
-            if [ -n "$sdkver" ]; then ATAK_VERSION="$sdkver"; echo "ATAK_VERSION=$sdkver" >> "$GITHUB_ENV"; fi
-            if unzip -l "$sdk/main.jar" | grep -q 'gov/tak/api/plugin/IPlugin.class'; then api=iplugin; else api=legacy; fi
-            props+=(-Patak.version="$ATAK_VERSION" -Prfdl.pluginApi="$api")
-            echo "Building for ATAK $ATAK_VERSION, $api plugin entry point" | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "ATAK SDK: $(cat "$sdk/VERSION.txt" 2>/dev/null || basename "$sdk")" | tee -a "$GITHUB_STEP_SUMMARY"
-            ls -la "$sdk"; unzip -p "$sdk/main.jar" META-INF/MANIFEST.MF 2>/dev/null | head -20 || true
-            find "$sdk" -maxdepth 2 \( -iname '*mapping*' -o -iname '*.aar' -o -iname 'VERSION*' \) | head -20
-          fi
+          # The SDK's plugins sit two directories below it (TAK's template layout).
+          proj="$SDK/plugins/rfdatalink"
+          mkdir -p "$proj" && cp -r atak/. "$proj/"
           ./gradlew --console=plain -p "$proj" "${props[@]}" assembleCivRelease
           rm -f "$RUNNER_TEMP/release.keystore"
           apk=$(ls "$proj"/app/build/outputs/apk/civ/release/*.apk | head -1)
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$bt/aapt2" dump packagename "$apk" | tee /dev/stderr | grep -qx 'me.radiomesh.rfdl.atak'
+          "$bt/aapt2" dump packagename "$apk" | grep -qx 'me.radiomesh.rfdl.atak'
           for abi in arm64-v8a armeabi-v7a x86_64; do
             unzip -l "$apk" | grep -q "lib/$abi/librfdlcodec2.so" || { echo "::error::no lib/$abi/librfdlcodec2.so"; exit 1; }
           done
           if [ "$signed" = true ]; then "$bt/apksigner" verify --print-certs "$apk" | tee -a "$GITHUB_STEP_SUMMARY"; fi
           mkdir -p out
-          cp "$apk" "out/RFDatalink-ATAK-$VERSION-civ-$ATAK_VERSION.apk"
-          echo "built=true" >> "$GITHUB_OUTPUT"; echo "signed=$signed" >> "$GITHUB_OUTPUT"
-          echo "atak_version=$ATAK_VERSION" >> "$GITHUB_OUTPUT"
+          cp "$apk" "out/RFDatalink-ATAK-$VERSION-civ-$atakver.apk"
+          { echo "built=true"; echo "signed=$signed"; echo "atak_version=$atakver"; } >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
-        if: steps.build.outputs.built == 'true'
         with:
           name: atak-plugin
           path: out/*.apk
           if-no-files-found: error
 
-  wintak:
-    needs: [version, core-cs]
-    runs-on: windows-latest
-    outputs:
-      built: ${{ steps.build.outputs.built }}
-    defaults:
-      run:
-        shell: bash
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-      WINTAK_SDK_URL: ${{ secrets.WINTAK_SDK_URL }}
-      SDK_DOWNLOAD_TOKEN: ${{ secrets.SDK_DOWNLOAD_TOKEN }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: MINGW64
-          update: false
-          install: >-
-            git
-            make
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-binutils
-      - name: Codec2 (libcodec2.dll)
-        shell: msys2 {0}
-        run: scripts/build-codec2.sh mingw build/codec2-win64
-      - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '8.0.x' }
-      - name: Codec2 smoke test (the plugin's P/Invoke against libcodec2.dll)
-        run: |
-          dll=$(cygpath -w "$GITHUB_WORKSPACE/build/codec2-win64/libcodec2.dll")
-          dotnet build wintak/Codec2Smoke/Codec2Smoke.csproj -c Release -p:Platform=x64 -p:Codec2Dll="$dll" -o "$RUNNER_TEMP/smoke"
-          "$RUNNER_TEMP/smoke/Codec2Smoke.exe"
-      - name: Compile check against WinTAK stand-ins (every push, SDK or not)
-        run: dotnet build wintak/RfDatalink.WinTak/RfDatalink.WinTak.csproj -c Debug -p:Platform=x64 -p:WinTakStubs=true -o "$RUNNER_TEMP/stubcheck"
-      - name: Build the plugin
-        id: build
-        run: |
-          set -euo pipefail
-          if [ -z "$WINTAK_SDK_URL" ]; then
-            echo "::warning::No WINTAK_SDK_URL secret (a zip with the WinTAK SDK's NuGet packages): the WinTAK plugin wasn't built."
-            echo "built=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          auth=(); [ -n "$SDK_DOWNLOAD_TOKEN" ] && auth=(-H "Authorization: Bearer $SDK_DOWNLOAD_TOKEN")
-          curl -fsSL "${auth[@]}" -o "$RUNNER_TEMP/wintak-sdk.zip" "$WINTAK_SDK_URL"
-          mkdir -p "$RUNNER_TEMP/wintak-sdk" && unzip -q "$RUNNER_TEMP/wintak-sdk.zip" -d "$RUNNER_TEMP/wintak-sdk"
-          pkg=$(find "$RUNNER_TEMP/wintak-sdk" -iname 'WinTak-Dependencies.*.nupkg' | sort -V | tail -1)
-          [ -n "$pkg" ] || { echo "::error::no WinTak-Dependencies.*.nupkg in the WinTAK SDK zip"; exit 1; }
-          ver=$(basename "$pkg" | sed -E 's/^WinTak-Dependencies\.(.*)\.nupkg$/\1/I')
-          echo "WinTAK SDK packages: $ver" | tee -a "$GITHUB_STEP_SUMMARY"
-          src=$(cygpath -w "$(dirname "$pkg")")
-          # every folder in the zip holding packages becomes a source (the dependencies sit beside it)
-          for d in $(find "$RUNNER_TEMP/wintak-sdk" -iname '*.nupkg' -exec dirname {} \; | sort -u); do
-            dotnet nuget add source "$(cygpath -w "$d")" --name "wintak-$(echo "$d" | md5sum | cut -c1-8)"
-          done
-          prism=$(find "$RUNNER_TEMP/wintak-sdk" -iname 'Prism.Mef.*.nupkg' | sort -V | tail -1)
-          prismver=""; [ -n "$prism" ] && prismver=$(basename "$prism" | sed -E 's/^Prism\.Mef\.(.*)\.nupkg$/\1/I')
-          dll=$(cygpath -w "$GITHUB_WORKSPACE/build/codec2-win64/libcodec2.dll")
-          dotnet build wintak/RfDatalink.WinTak/RfDatalink.WinTak.csproj -c Release -p:Platform=x64 \
-            -p:WinTakDepsVersion="$ver" -p:PrismMefVersion="$prismver" -p:Version="$VERSION" -p:Codec2Dll="$dll"
-          out=wintak/RfDatalink.WinTak/bin/x64/Release
-          [ -d "$out" ] || out=wintak/RfDatalink.WinTak/bin/Release
-          mkdir -p pkg/RfDatalink
-          cp "$out"/*.dll pkg/RfDatalink/
-          [ -f pkg/RfDatalink/libcodec2.dll ] || cp build/codec2-win64/libcodec2.dll pkg/RfDatalink/
-          cp build/codec2-win64/CODEC2-LICENSE.txt LICENSE pkg/RfDatalink/
-          cp docs/WINTAK-INSTALL.txt pkg/RfDatalink/README.txt
-          ls -la pkg/RfDatalink
-          (cd pkg && 7z a -tzip "../RFDatalink-WinTAK-$VERSION.zip" RfDatalink >/dev/null)
-          echo "built=true" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
-        if: steps.build.outputs.built == 'true'
-        with:
-          name: wintak-plugin
-          path: RFDatalink-WinTAK-*.zip
-          if-no-files-found: error
-
   firmware:
     # RadioFoundry's own DM-32UV image (PPP and the IP gateway are in it by default), from the fork, so each
-    # release names a firmware the plugin was built against. Optional: a failure here doesn't hold the plugins back.
+    # release names a firmware the plugins were built against. Optional: a failure here doesn't hold them back.
     runs-on: ubuntu-24.04
     continue-on-error: true
     outputs:
-      built: ${{ steps.pkg.outputs.built }}
       commit: ${{ steps.pkg.outputs.commit }}
     steps:
       - uses: actions/checkout@v4
@@ -289,7 +301,6 @@ jobs:
           tools/docker/csky-toolchain/run.sh python3 tools/release.py --board dm32 --version "rf-$short" --out dist
           cp LICENSE dist/RadioFoundry-LICENSE.txt
           ls -l dist
-          echo "built=true" >> "$GITHUB_OUTPUT"
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
@@ -298,11 +309,11 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [version, atak, wintak, firmware]
+    needs: [version, atak, takx, firmware]
     if: >-
-      always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' &&
-      needs.atak.result == 'success' && needs.wintak.result == 'success' &&
-      (needs.atak.outputs.signed == 'true' || needs.wintak.outputs.built == 'true')
+      always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' && needs.atak.result == 'success' && needs.takx.result == 'success' &&
+      needs.atak.outputs.signed == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -314,7 +325,7 @@ jobs:
       - name: Collect files
         run: |
           mkdir -p out
-          find art -type f \( -name '*.apk' -o -name 'RFDatalink-WinTAK-*.zip' \) -exec cp {} out/ \;
+          find art -type f \( -name '*.apk' -o -name 'RFDatalink-TAKX-*.jar' \) -exec cp {} out/ \;
           if [ -d art/firmware-dm32 ]; then
             (cd art/firmware-dm32 && zip -qr "$GITHUB_WORKSPACE/out/RadioFoundry-DM32UV-firmware.zip" .)
           fi
@@ -323,7 +334,7 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           FW_COMMIT: ${{ needs.firmware.outputs.commit }}
-          ATAK_VERSION: ${{ needs.atak.outputs.atak_version || vars.ATAK_VERSION || '5.6.0' }}
+          ATAK_VERSION: ${{ needs.atak.outputs.atak_version }}
         run: |
           git fetch --tags --force
           prev=$(git tag --list 'v*' --sort=-v:refname | head -1)
@@ -342,13 +353,13 @@ jobs:
               b=$(basename "$f")
               case $b in
                 *.apk) echo "| \`$b\` | ATAK-CIV $ATAK_VERSION plugin (Android), package \`me.radiomesh.rfdl.atak\` |" ;;
-                RFDatalink-WinTAK-*) echo "| \`$b\` | WinTAK plugin: unzip into \`%APPDATA%\\\\wintak\\\\plugins\\\\\` (README.txt inside) |" ;;
+                RFDatalink-TAKX-*) echo "| \`$b\` | TAKX plugin (Windows and Linux, x86-64): copy it into TAKX's \`plugins\` folder |" ;;
                 RadioFoundry-DM32UV-*) echo "| \`$b\` | RadioFoundry image for the DM-32UV (PPP and the IP gateway on), from johnmeissner/RadioFoundry \`${FW_COMMIT:0:7}\` |" ;;
               esac
             done
             echo
-            echo "The APK is built against the ATAK-CIV $ATAK_VERSION SDK. ATAK from the Play Store loads only TAK.gov-signed"
-            echo "plugins: use the SDK's developer ATAK of the same version, or have the plugin signed through TAK.gov."
+            echo "The APK is built against the public ATAK-CIV $ATAK_VERSION SDK and loads in ATAK-CIV $ATAK_VERSION. ATAK from"
+            echo "the Play Store loads only TAK.gov-signed plugins: use the SDK's developer ATAK, or have the plugin signed through TAK.gov."
             echo
             echo "The radio needs RadioFoundry firmware with a DMR ID set; connect its programming cable (USB OTG on Android)."
             echo "Setup and the over-the-air format: [README](https://github.com/${GITHUB_REPOSITORY}/blob/main/README.md),"

@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: MIT
+// Compile-only stand-ins for TAKX's API (README.md here). Never packaged.
+plugins {
+    id 'java-library'
+}
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+}

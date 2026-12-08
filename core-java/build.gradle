@@ -10,7 +10,7 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += ['-Xlint:all,-options']
 }
 
-// The tests use no framework (they also run with plain javac/java); they write the cross-language vectors.
+// The tests use no framework (they also run with plain javac/java).
 def vectorsOut = layout.buildDirectory.file('vectors.txt')
 
 tasks.register('coreTests', JavaExec) {
@@ -22,20 +22,6 @@ tasks.register('coreTests', JavaExec) {
     outputs.file vectorsOut
 }
 
-tasks.register('checkVectors') {
-    group = 'verification'
-    description = 'Fails when the protocol bytes changed: testvectors/vectors.txt must match what the core writes.'
-    dependsOn 'coreTests'
-    doLast {
-        def made = vectorsOut.get().asFile.text
-        def kept = rootProject.file('testvectors/vectors.txt').text
-        if (made != kept) {
-            throw new GradleException('testvectors/vectors.txt differs from what the core writes now. If the change ' +
-                    'is meant, copy core-java/build/vectors.txt over it (and change the C# port to match).')
-        }
-    }
-}
-
 tasks.named('check') {
-    dependsOn 'checkVectors'
+    dependsOn 'coreTests'
 }

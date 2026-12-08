@@ -12,12 +12,12 @@ import java.util.function.Predicate;
  * MRU 584, ACCM 0 and a magic number, IPCP giving the host 13.ID and being 12.ID, then the IP gateway:
  * UDP to 225.x.y.z / 12.x.y.z goes to the "air", which hands it to the other radios.
  */
-final class FakeRadio implements Datalink.SerialIo {
-    interface Air {
+public final class FakeRadio implements Datalink.SerialIo {
+    public interface Air {
         void transmit(FakeRadio from, int dstIp, int srcPort, int dstPort, byte[] payload);
     }
 
-    final int dmrId;
+    public final int dmrId;
     private final Air air;
     private final LinkedBlockingQueue<byte[]> toHost = new LinkedBlockingQueue<>();
     private final Hdlc.Decoder decoder;
@@ -29,7 +29,7 @@ final class FakeRadio implements Datalink.SerialIo {
     volatile Predicate<byte[]> dropToAir = p -> false;
     int udpFromHost;
 
-    FakeRadio(int dmrId, Air air) {
+    public FakeRadio(int dmrId, Air air) {
         this.dmrId = dmrId;
         this.air = air;
         this.decoder = new Hdlc.Decoder(700, this::frame);
@@ -80,7 +80,7 @@ final class FakeRadio implements Datalink.SerialIo {
         closed = true;
     }
 
-    boolean up() {
+    public boolean up() {
         return lcpOpen && ipcpOpen;
     }
 
@@ -164,7 +164,7 @@ final class FakeRadio implements Datalink.SerialIo {
     }
 
     /** A datagram heard on the air from radio fromId (sent by its host): give it to our host. */
-    void heard(int fromId, int dstIp, int srcPort, int dstPort, byte[] payload) {
+    public void heard(int fromId, int dstIp, int srcPort, int dstPort, byte[] payload) {
         if (!up()) {
             return;
         }

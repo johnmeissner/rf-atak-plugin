@@ -18,7 +18,7 @@ endif()
 add_library(codec2_static STATIC IMPORTED)
 set_target_properties(codec2_static PROPERTIES IMPORTED_LOCATION ${C2}/lib/libcodec2.a)
 
-add_library(rfdlcodec2 SHARED rfdl_codec2_jni.c)
+add_library(rfdlcodec2 SHARED ${CMAKE_CURRENT_LIST_DIR}/../jni/rfdl_codec2_jni.c)
 target_include_directories(rfdlcodec2 PRIVATE ${C2}/include)
 target_link_libraries(rfdlcodec2 codec2_static m log)
 # 16 KB pages (Android 15+)

@@ -2,6 +2,8 @@
 // Copyright (c) 2026 johnmeissner (rf-atak-plugin)
 package me.radiomesh.rfdl.atak;
 
+import me.radiomesh.rfdl.codec.Codec2;
+
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioRecord;

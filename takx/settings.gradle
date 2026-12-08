@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: MIT
+// RF Datalink for TAKX. Built with the repo's Gradle wrapper: ./gradlew -p takx build
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+}
+rootProject.name = 'rfdatalink-takx'
+include ':api-stubs', ':plugin'
