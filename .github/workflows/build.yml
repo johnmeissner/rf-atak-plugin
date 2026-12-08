@@ -128,12 +128,13 @@ jobs:
           if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
             echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             props+=(-PtakReleaseKeyFile="$RUNNER_TEMP/release.keystore" -PtakReleaseKeyFilePassword="$SIGNING_KEYSTORE_PASSWORD"
-                    -PtakReleaseKeyAlias="$SIGNING_KEY_ALIAS" -PtakReleaseKeyPassword="$SIGNING_KEY_PASSWORD")
+                    -PtakReleaseKeyAlias="$SIGNING_KEY_ALIAS" -PtakReleaseKeyPassword="${SIGNING_KEY_PASSWORD:-$SIGNING_KEYSTORE_PASSWORD}")
             signed=true
           else
             echo "::warning::No SIGNING_KEYSTORE_BASE64 secret: the APK is unsigned and no release will be published."
           fi
-          if [ -n "$TAKREPO_USER" ]; then
+          # The SDK zip first: TAK.gov's Artifactory doesn't answer GitHub's runners.
+          if [ -z "$ATAK_SDK_URL" ]; then
             proj="$GITHUB_WORKSPACE/atak"
             props+=(-Ptakrepo.url="$TAKREPO_URL" -Ptakrepo.user="$TAKREPO_USER" -Ptakrepo.password="$TAKREPO_PASSWORD" -Ptakrepo.force=true)
           else
