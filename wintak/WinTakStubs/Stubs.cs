@@ -104,3 +104,23 @@ namespace WinTak.Framework.Tools.Attributes
         public string SmallImage { get; set; }
     }
 }
+
+namespace Prism.Modularity
+{
+    public enum InitializationMode { WhenAvailable, OnDemand }
+
+    public interface IModule
+    {
+        void Initialize();
+    }
+}
+
+namespace Prism.Mef.Modularity
+{
+    [AttributeUsage(AttributeTargets.Class)]
+    public class ModuleExportAttribute : System.ComponentModel.Composition.ExportAttribute
+    {
+        public ModuleExportAttribute(Type moduleType) : base(typeof(Prism.Modularity.IModule)) { }
+        public Prism.Modularity.InitializationMode InitializationMode { get; set; }
+    }
+}

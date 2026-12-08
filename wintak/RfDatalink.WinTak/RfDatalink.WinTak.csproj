@@ -29,13 +29,17 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Prism.Mef" Version="6.3.1" ExcludeAssets="runtime" PrivateAssets="all" />
     <PackageReference Include="NAudio" Version="2.2.1" />
   </ItemGroup>
 
   <!-- The real WinTAK SDK, or (CI's compile check, -p:WinTakStubs=true) stand-ins with the same signatures. -->
   <ItemGroup Condition="'$(WinTakStubs)' != 'true'">
     <PackageReference Include="WinTak-Dependencies" Version="$(WinTakDepsVersion)" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- Prism.Mef (ModuleExport) comes with WinTak-Dependencies; when the SDK has it as a package of its own,
+       CI passes its version here (it is no longer on nuget.org). -->
+  <ItemGroup Condition="'$(WinTakStubs)' != 'true' And '$(PrismMefVersion)' != ''">
+    <PackageReference Include="Prism.Mef" Version="$(PrismMefVersion)" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup Condition="'$(WinTakStubs)' == 'true'">
     <ProjectReference Include="..\WinTakStubs\WinTakStubs.csproj" Private="false" />

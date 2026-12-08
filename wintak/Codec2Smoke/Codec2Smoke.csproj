@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks libcodec2.dll through the WinTAK plugin's own P/Invoke class: a tone through 1200 and back. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <LangVersion>7.3</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\RfDatalink.WinTak\Codec2Native.cs" Link="Codec2Native.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(Codec2Dll)')">
+    <None Include="$(Codec2Dll)" Link="libcodec2.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
